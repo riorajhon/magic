@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pure HTML CSS JS Landing</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Poppins", sans-serif;
+    }
+
+    body {
+      height: 100vh;
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: #fff;
+    }
+
+    .container {
+      text-align: center;
+      position: relative;
+      z-index: 10;
+    }
+
+    h1 {
+      font-size: 3rem;
+      letter-spacing: 2px;
+      margin-bottom: 1rem;
+      text-shadow: 0 3px 10px rgba(0,0,0,0.3);
+      animation: glow 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes glow {
+      from { text-shadow: 0 0 10px #fff, 0 0 20px #6cf, 0 0 30px #09f; }
+      to { text-shadow: 0 0 20px #6cf, 0 0 40px #09f, 0 0 60px #0cf; }
+    }
+
+    p {
+      font-size: 1.2rem;
+      opacity: 0.9;
+      margin-bottom: 2rem;
+    }
+
+    button {
+      padding: 0.8rem 1.8rem;
+      background: transparent;
+      border: 2px solid #fff;
+      border-radius: 25px;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    button:hover {
+      background: white;
+      color: #1e3c72;
+      transform: scale(1.05);
+    }
+
+    /* Floating particle background effect */
+    .bubble {
+      position: absolute;
+      bottom: -50px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 50%;
+      animation: rise 10s infinite ease-in;
+    }
+
+    @keyframes rise {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-110vh) scale(0.5); opacity: 0; }
+    }
+
+    /* Complex diagram overlay */
+    #diagramWrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none; /* diagram is decorative by default */
+      z-index: 5;
+    }
+
+    svg.complex-diagram {
+      width: min(80vmin, 900px);
+      height: min(80vmin, 900px);
+      overflow: visible;
+      filter: drop-shadow(0 6px 18px rgba(0,0,0,0.45));
+      transform-origin: 50% 50%;
+      animation: spin 30s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .node {
+      transition: r 0.25s ease, opacity 0.3s;
+      mix-blend-mode: screen;
+    }
+
+    .link {
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      mix-blend-mode: screen;
+      opacity: 0.9;
+    }
+
+    /* subtle pulse on nodes */
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.9; }
+    }
+    .node-pulse { animation: pulse 2.6s ease-in-out infinite; transform-origin: center; }
+    /* Canvas particles behind content */
+    #particleCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Controls */
+    .controls {
+      margin-top: 1rem;
+      display: flex;
+      gap: 0.6rem;
+      justify-content: center;
+      align-items: center;
+    }
+    .controls button, .controls .toggle {
+      padding: 0.5rem 0.9rem;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.55);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .themeLabel {
+      position: absolute;
+      top: 6vh;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.35);
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      color: #fff;
+      font-weight: 600;
+      z-index: 12;
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      transition: opacity 350ms ease, transform 350ms ease;
+      pointer-events: none;
+    }
+    .themeLabel.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Reduced motion helper class */
+    .reduced-motion svg.complex-diagram,
+    .reduced-motion .node-pulse,
+    .reduced-motion .bubble {
+      animation: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Pure CSS Magic ✨</h1>
+    <p>Beautiful animations with no libraries, no frameworks — just code.</p>
+    <button id="changeColor">Change Background</button>
+  </div>
+
+  <div id="diagramWrap" aria-hidden="true"></div>
+
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+  <div class="themeLabel" id="themeLabel" aria-hidden="true">Theme</div>
+
+  <div class="controls" role="group" aria-label="Presentation controls">
+    <button id="saveDiagram">Save Diagram</button>
+    <button id="confettiBtn">Confetti</button>
+    <label class="toggle"><input type="checkbox" id="reduceMotion"> Reduce Motion</label>
+  </div>
+
+  <script>
+    // Floating bubbles
+    for (let i = 0; i < 15; i++) {
+      const bubble = document.createElement("div");
+      const size = Math.random() * 60 + 20;
+      bubble.classList.add("bubble");
+      bubble.style.width = `${size}px`;
+      bubble.style.height = `${size}px`;
+      bubble.style.left = `${Math.random() * 100}%`;
+      bubble.style.animationDuration = `${8 + Math.random() * 5}s`;
+      document.body.appendChild(bubble);
+    }
+
+    // JS: background color shift
+    const btn = document.getElementById("changeColor");
+    const colors = [
+      ["#1e3c72", "#2a5298"],
+      ["#141E30", "#243B55"],
+      ["#ff512f", "#dd2476"],
+      ["#11998e", "#38ef7d"]
+    ];
+    let current = 0;
+    // Create a complex SVG diagram using the current color pair.
+    function createComplexDiagram([c1, c2]) {
+      const wrap = document.getElementById('diagramWrap');
+      // remove old diagram if present
+      wrap.innerHTML = '';
+
+      const svgns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgns, 'svg');
+      svg.setAttribute('viewBox', '-500 -500 1000 1000');
+      svg.classList.add('complex-diagram');
+
+      // defs: gradient and glow filter
+      const defs = document.createElementNS(svgns, 'defs');
+
+      const grad = document.createElementNS(svgns, 'linearGradient');
+      grad.id = 'strokeGrad';
+      grad.setAttribute('x1','0'); grad.setAttribute('y1','0'); grad.setAttribute('x2','1'); grad.setAttribute('y2','1');
+      const stop1 = document.createElementNS(svgns, 'stop'); stop1.setAttribute('offset','0%'); stop1.setAttribute('stop-color', c1);
+      const stop2 = document.createElementNS(svgns, 'stop'); stop2.setAttribute('offset','100%'); stop2.setAttribute('stop-color', c2);
+      grad.appendChild(stop1); grad.appendChild(stop2);
+
+      const glow = document.createElementNS(svgns, 'filter'); glow.id = 'glow';
+      glow.innerHTML = `
+        <feGaussianBlur stdDeviation="6" result="b" />
+        <feMerge>
+          <feMergeNode in="b" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>`;
+
+      defs.appendChild(grad);
+      defs.appendChild(glow);
+      svg.appendChild(defs);
+
+      // Parameters
+      const N = 12;
+      const radius = 300;
+      const nodes = [];
+
+      // create nodes on a noisy circle
+      for (let i = 0; i < N; i++) {
+        const angle = (i / N) * Math.PI * 2;
+        const r = radius * (0.7 + Math.random() * 0.6);
+        const x = Math.cos(angle) * r + (Math.random()-0.5)*40;
+        const y = Math.sin(angle) * r + (Math.random()-0.5)*40;
+        nodes.push({x,y});
+      }
+
+      // links: connect each node to a few others
+      for (let i = 0; i < N; i++) {
+        for (let j = i+1; j < N; j++) {
+          const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+          // only draw shorter links for a web-like look
+          if (dist < 380 && Math.random() > 0.35) {
+            const line = document.createElementNS(svgns, 'line');
+            line.setAttribute('x1', nodes[i].x);
+            line.setAttribute('y1', nodes[i].y);
+            line.setAttribute('x2', nodes[j].x);
+            line.setAttribute('y2', nodes[j].y);
+            line.setAttribute('stroke', 'url(#strokeGrad)');
+            line.setAttribute('stroke-width', (1 + (380-dist)/120).toFixed(2));
+            line.setAttribute('class', 'link');
+            line.setAttribute('filter', 'url(#glow)');
+            svg.appendChild(line);
+          }
+        }
+      }
+
+      // add nodes
+      nodes.forEach((p, idx) => {
+        const group = document.createElementNS(svgns, 'g');
+        group.setAttribute('transform', `translate(${p.x},${p.y})`);
+
+        const outer = document.createElementNS(svgns, 'circle');
+        outer.setAttribute('r', 18 + Math.random()*14);
+        outer.setAttribute('fill', c2);
+        outer.setAttribute('opacity', 0.08 + Math.random()*0.18);
+        outer.setAttribute('class', 'node');
+        outer.setAttribute('filter', 'url(#glow)');
+
+        const core = document.createElementNS(svgns, 'circle');
+        core.setAttribute('r', 4 + Math.random()*3);
+        core.setAttribute('fill', c1);
+        core.setAttribute('class', 'node node-pulse');
+
+        group.appendChild(outer);
+        group.appendChild(core);
+        svg.appendChild(group);
+      });
+
+      // centre highlight
+      const center = document.createElementNS(svgns, 'circle');
+      center.setAttribute('r', 28);
+      center.setAttribute('fill', 'none');
+      center.setAttribute('stroke', c1);
+      center.setAttribute('stroke-width', 2);
+      center.setAttribute('opacity', 0.12);
+      center.setAttribute('filter', 'url(#glow)');
+      svg.appendChild(center);
+
+      wrap.appendChild(svg);
+
+      // make diagram decorative (no pointer events) but allow focus for accessibility
+      wrap.setAttribute('aria-hidden', 'false');
+      wrap.style.pointerEvents = 'none';
+    }
+
+    btn.onclick = () => {
+      current = (current + 1) % colors.length;
+      const pair = colors[current];
+      document.body.style.background = `linear-gradient(135deg, ${pair[0]}, ${pair[1]})`;
+      // insert/update complex diagram that harmonizes with the background
+      createComplexDiagram(pair);
+      // show theme label briefly
+      showThemeLabel(`${pair[0]} → ${pair[1]}`);
+      // confetti burst for delight
+      confettiBurst(100, pair[0], pair[1]);
+    };
+
+    // Save diagram as SVG file
+    document.getElementById('saveDiagram').addEventListener('click', () => {
+      const wrap = document.getElementById('diagramWrap');
+      const svg = wrap.querySelector('svg.complex-diagram');
+      if (!svg) return alert('No diagram to save — click Change Background first.');
+      const serializer = new XMLSerializer();
+      const source = '<?xml version="1.0" encoding="utf-8"?>\n' + serializer.serializeToString(svg);
+      const blob = new Blob([source], {type: 'image/svg+xml;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'diagram.svg';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Confetti button manual trigger
+    document.getElementById('confettiBtn').addEventListener('click', () => confettiBurst(120, '#fff', '#ffd700'));
+
+    // Theme label helper
+    function showThemeLabel(text) {
+      const lbl = document.getElementById('themeLabel');
+      lbl.textContent = text;
+      lbl.classList.add('show');
+      setTimeout(() => lbl.classList.remove('show'), 1800);
+    }
+
+    // Reduce motion toggle (persisted)
+    const reduceEl = document.getElementById('reduceMotion');
+    const reducePref = localStorage.getItem('reducedMotion') === '1';
+    function applyReduce(pref) {
+      document.body.classList.toggle('reduced-motion', pref);
+      localStorage.setItem('reducedMotion', pref ? '1' : '0');
+    }
+    reduceEl.checked = reducePref;
+    applyReduce(reducePref);
+    reduceEl.addEventListener('change', e => applyReduce(e.target.checked));
+
+    // Particle canvas: subtle mouse-following particles
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let DPR = Math.max(1, window.devicePixelRatio || 1);
+    function resizeCanvas() {
+      canvas.width = Math.floor(window.innerWidth * DPR);
+      canvas.height = Math.floor(window.innerHeight * DPR);
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.scale(DPR, DPR);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', () => { DPR = Math.max(1, window.devicePixelRatio || 1); resizeCanvas(); });
+
+    const particles = [];
+    function spawnParticle(x, y, color) {
+      particles.push({x, y, vx: (Math.random()-0.5)*1.2, vy: (Math.random()-1.5)*1.2, life: 60 + Math.random()*40, r: 1+Math.random()*3, color});
+    }
+
+    let mouse = {x: window.innerWidth/2, y: window.innerHeight/2};
+    window.addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; spawnParticle(e.clientX, e.clientY, 'rgba(255,255,255,0.9)'); });
+
+    function stepParticles() {
+      if (document.body.classList.contains('reduced-motion')) return; // skip animations
+      ctx.clearRect(0,0,canvas.width/DPR, canvas.height/DPR);
+      for (let i = particles.length-1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life -= 1;
+        ctx.beginPath(); ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life/100);
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+        ctx.fill(); ctx.globalAlpha = 1;
+        if (p.life <= 0) particles.splice(i,1);
+      }
+      requestAnimationFrame(stepParticles);
+    }
+    requestAnimationFrame(stepParticles);
+
+    // Confetti burst (simple canvas particles)
+    function confettiBurst(count=80, colorA='#fff', colorB='#f0c') {
+      if (document.body.classList.contains('reduced-motion')) return;
+      const burst = [];
+      for (let i=0;i<count;i++) {
+        const angle = Math.random()*Math.PI*2;
+        const speed = 2 + Math.random()*5;
+        burst.push({x: window.innerWidth/2, y: window.innerHeight/2, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, r: 2+Math.random()*4, life: 60 + Math.random()*60, color: Math.random()>0.5?colorA:colorB, rot: Math.random()*360});
+      }
+      // animate burst on the particle canvas
+      const start = performance.now();
+      function frame(now) {
+        const dt = now - start;
+        ctx.clearRect(0,0,canvas.width/DPR, canvas.height/DPR);
+        for (let i=burst.length-1;i>=0;i--) {
+          const p = burst[i];
+          p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.vx *= 0.995; p.life -= 1; p.rot += p.vx*4;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI/180);
+          ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life/100);
+          ctx.fillRect(-p.r, -p.r/2, p.r*2, p.r);
+          ctx.restore(); ctx.globalAlpha = 1;
+          if (p.life <= 0) burst.splice(i,1);
+        }
+        // also draw small existing particles
+        for (let i=0;i<Math.min(particles.length, 80); i++) {
+          const p = particles[i]; ctx.beginPath(); ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life/100); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+        }
+        if (burst.length) requestAnimationFrame(frame); else ctx.clearRect(0,0,canvas.width/DPR, canvas.height/DPR);
+      }
+      requestAnimationFrame(frame);
+    }
+  </script>
+</body>
+</html>
